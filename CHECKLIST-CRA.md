@@ -2,7 +2,7 @@
 
 Check-list d'organisation, libre de droits (MIT), publiée par Consigne, qui est aussi l'éditeur de l'outil `consigne-cra` décrit en fin de document. **Ce n'est ni un avis juridique ni une évaluation de conformité.** Elle résume de façon simplifiée des obligations publiques ; seul le texte du règlement fait foi : https://eur-lex.europa.eu/eli/reg/2024/2847/oj . En cas de doute sur le périmètre ou la catégorie de votre produit, consultez l'ANSSI, la DGE ou un juriste.
 
-**État de la vérification (relecture du 22 décembre 2026).** Les renvois (articles, annexes, délais, dates) ont été relus sur des reproductions article par article du règlement. La copie HTML d'EUR-Lex lue ce jour s'arrêtait aux considérants, sans atteindre les articles : le texte officiel lui-même n'a donc pas pu être relu ici. Vérifiez chaque renvoi sur EUR-Lex avant de vous y fier. Les points non confirmés sont signalés par « à vérifier ».
+**État de la vérification (relecture du 22 décembre 2026).** Les renvois (articles 2, 13, 14, 16, 18, 19, 20, 28, 32, 69, 71 et annexes I à VIII) ont été relus sur le texte officiel en français sur EUR-Lex (https://eur-lex.europa.eu/legal-content/FR/TXT/HTML/?uri=OJ:L_202402847). Les points qui restent « à vérifier » n'ont pas été relus dans le détail (contenu de l'annexe VII, par exemple). Seul le texte officiel fait foi.
 
 ## 0. Calendrier à retenir
 
@@ -47,7 +47,7 @@ Le signalement s'adresse en même temps au CSIRT désigné comme coordinateur et
 
 - [ ] Une personne désignée sait comment utiliser la plateforme unique de signalement.
 - [ ] Une procédure interne dit qui décide qu'une vulnérabilité est « activement exploitée » (ou qu'un incident est « grave », notion définie à l'article 14) et comment on note l'heure de prise de connaissance.
-- [ ] Les utilisateurs peuvent être informés des vulnérabilités exploitées, des incidents graves et des mesures d'atténuation (article 14 ; paragraphe exact à vérifier).
+- [ ] Les utilisateurs peuvent être informés des vulnérabilités exploitées, des incidents graves et des mesures d'atténuation (article 14, paragraphe 8).
 
 ## 4. Documentation technique et conformité
 
@@ -55,16 +55,16 @@ Le signalement s'adresse en même temps au CSIRT désigné comme coordinateur et
 - [ ] Informations et instructions à l'utilisateur (annexe II).
 - [ ] Procédure d'évaluation de conformité choisie selon la catégorie (art. 32 ; modules de l'annexe VIII).
 - [ ] Déclaration UE de conformité (art. 28, annexe V ; version simplifiée à l'annexe VI) et marquage CE.
-- [ ] Période d'assistance définie et justifiée : au moins 5 ans en règle générale (art. 13, paragraphe 8) ; l'exception pour un produit dont la durée d'utilisation prévue est plus courte est à vérifier dans le texte.
+- [ ] Période d'assistance définie et justifiée : au moins 5 ans en règle générale (art. 13, paragraphe 8) ; si le produit est censé être utilisé moins de cinq ans, la période d'assistance correspond à la durée d'utilisation prévue (art. 13, paragraphe 8).
 - [ ] Dossier technique et déclaration UE conservés au moins 10 ans après la mise sur le marché, ou pendant la période d'assistance si elle est plus longue (art. 13, paragraphe 13).
 
 ## 5. Composants tiers (article 13)
 
 - [ ] Diligence raisonnable sur les composants tiers, y compris libres (art. 13, paragraphe 5).
-- [ ] Vulnérabilité trouvée dans un composant : signalée à la personne ou à l'entité qui le fabrique ou le maintient (art. 13, paragraphe 6) ; l'obligation de partager un éventuel correctif est à vérifier dans le texte.
+- [ ] Vulnérabilité trouvée dans un composant : signalée à la personne ou à l'entité qui le fabrique ou le maintient (art. 13, paragraphe 6) ; si vous avez mis au point une modification qui corrige la vulnérabilité, vous partagez le code ou la documentation correspondants avec la personne ou l'entité qui fabrique ou maintient le composant (art. 13, paragraphe 6).
 
 ## Outillage
 
 Consigne, éditeur de l'outil, propose une édition libre (MIT) de `consigne-cra`. Elle produit la SBOM, la croise avec OSV et le catalogue CISA KEV, enregistre le triage avec export VEX et fournit un garde-fou d'intégration continue : elle aide pour une partie des points de la section 2, partie II. Elle ne remplace ni un raisonnement juridique ni le reste de cette liste (procédure de signalement, dossier technique, évaluation de conformité), que vous menez vous-même ou avec un conseil.
 
-Source : règlement (UE) 2024/2847, https://eur-lex.europa.eu/eli/reg/2024/2847/oj (consultée le 22 décembre 2026 ; articles non atteints dans la copie HTML lue, voir plus haut).
+Source : règlement (UE) 2024/2847, https://eur-lex.europa.eu/eli/reg/2024/2847/oj (consultée le 22 décembre 2026).
