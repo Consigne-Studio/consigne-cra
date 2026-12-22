@@ -1,6 +1,6 @@
 # consigne-cra — édition libre
 
-Outil en ligne de commande, **local et hors ligne**, qui prépare les preuves techniques du Cyber Resilience Act (règlement (UE) 2024/2847) : SBOM CycloneDX 1.6, croisement avec OSV et le catalogue CISA KEV, triage et export VEX (CycloneDX, OpenVEX, CSAF), garde-fou d'intégration continue. Licence MIT, aucune dépendance d'exécution, Node.js 20 ou plus récent.
+Outil en ligne de commande **local** (rien n'est envoyé hors de votre poste, sauf les requêtes aux bases publiques OSV et CISA KEV ; il peut aussi fonctionner **entièrement hors ligne** avec des fichiers OSV et KEV locaux), qui prépare les preuves techniques du Cyber Resilience Act (règlement (UE) 2024/2847) : SBOM CycloneDX 1.6, croisement avec OSV et le catalogue CISA KEV, triage et export VEX (CycloneDX, OpenVEX, CSAF), garde-fou d'intégration continue. Licence MIT, aucune dépendance d'exécution, Node.js 20 ou plus récent.
 
 Édité par Consigne, qui vend aussi une édition complète (payante) : https://consignestudio.fr/produits/suivi-cra/
 
