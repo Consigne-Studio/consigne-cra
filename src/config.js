@@ -1,11 +1,12 @@
 // Fichier de configuration du produit (cra.config.json) et dossier de données (cra/).
 import fs from 'node:fs';
 import path from 'node:path';
+import { t } from './i18n.js';
 
 export const NOM_CONFIG = 'cra.config.json';
 export const CATEGORIES = ['defaut', 'classe-I', 'classe-II', 'critique'];
 
-export function modeleConfig(nomProduit = 'Mon produit') {
+export function modeleConfig(nomProduit = t('tpl.produit')) {
   const dans5ans = new Date();
   dans5ans.setFullYear(dans5ans.getFullYear() + 5);
   return {
@@ -13,18 +14,18 @@ export function modeleConfig(nomProduit = 'Mon produit') {
       nom: nomProduit,
       version: '1.0.0',
       type: 'logiciel',
-      description: 'À compléter : ce que fait le produit, en deux phrases.',
-      usagePrevu: 'À compléter : destination prévue et environnement d\'utilisation (art. 3, point 21).',
+      description: t('tpl.description'),
+      usagePrevu: t('tpl.usage'),
       categorie: 'defaut',
-      categorieMotif: 'À compléter : pourquoi le produit ne figure pas aux annexes III et IV.',
+      categorieMotif: t('tpl.motifCategorie'),
       finSupport: dans5ans.toISOString().slice(0, 10),
-      finSupportMotif: 'À compléter : durée d\'utilisation attendue par vos clients et ce qui la justifie (art. 13, § 8 : au moins cinq ans, sauf durée d\'utilisation plus courte).',
+      finSupportMotif: t('tpl.motifFin'),
       etatsMembres: ['FR'],
       url: '',
     },
     fabricant: {
-      nom: 'À compléter',
-      adresse: 'À compléter',
+      nom: t('tpl.aCompleter'),
+      adresse: t('tpl.aCompleter'),
       email: 'securite@exemple.fr',
       site: 'https://exemple.fr',
       contactVulnerabilites: 'securite@exemple.fr',
@@ -40,13 +41,13 @@ export class ErreurConfig extends Error {}
 
 export function chargerConfig(fichier) {
   const chemin = path.resolve(fichier || NOM_CONFIG);
-  if (!fs.existsSync(chemin)) throw new ErreurConfig(`Configuration introuvable : ${chemin}. Lancez « cra init ».`);
+  if (!fs.existsSync(chemin)) throw new ErreurConfig(t('cfg.introuvable', { chemin }));
   let cfg;
   try { cfg = JSON.parse(fs.readFileSync(chemin, 'utf8')); } catch (e) {
-    throw new ErreurConfig(`${path.basename(chemin)} n'est pas un JSON valide : ${e.message}`);
+    throw new ErreurConfig(t('cfg.json', { fichier: path.basename(chemin), msg: e.message }));
   }
   const erreurs = validerConfig(cfg);
-  if (erreurs.length) throw new ErreurConfig(`Configuration invalide :\n- ${erreurs.join('\n- ')}`);
+  if (erreurs.length) throw new ErreurConfig(t('cfg.invalide', { liste: erreurs.join('\n- ') }));
   const base = path.dirname(chemin);
   return {
     ...cfg,
@@ -60,16 +61,16 @@ export function chargerConfig(fichier) {
 
 export function validerConfig(cfg) {
   const e = [];
-  if (!cfg || typeof cfg !== 'object') return ['racine : objet attendu'];
+  if (!cfg || typeof cfg !== 'object') return [t('cfg.racine')];
   const p = cfg.produit || {};
-  if (!p.nom) e.push('produit.nom est obligatoire');
-  if (!p.version) e.push('produit.version est obligatoire');
-  if (p.categorie && !CATEGORIES.includes(p.categorie)) e.push(`produit.categorie doit valoir ${CATEGORIES.join(', ')}`);
-  if (p.finSupport && !/^\d{4}-\d{2}-\d{2}$/.test(p.finSupport)) e.push('produit.finSupport doit être une date AAAA-MM-JJ');
-  if (p.etatsMembres && !Array.isArray(p.etatsMembres)) e.push('produit.etatsMembres doit être une liste de codes pays');
-  if (!cfg.fabricant?.nom) e.push('fabricant.nom est obligatoire');
-  if (cfg.sources?.sbomImportees && !Array.isArray(cfg.sources.sbomImportees)) e.push('sources.sbomImportees doit être une liste');
-  if (cfg.sources?.exclure && !Array.isArray(cfg.sources.exclure)) e.push('sources.exclure doit être une liste');
+  if (!p.nom) e.push(t('cfg.nom'));
+  if (!p.version) e.push(t('cfg.version'));
+  if (p.categorie && !CATEGORIES.includes(p.categorie)) e.push(t('cfg.categorie', { valeurs: CATEGORIES.join(', ') }));
+  if (p.finSupport && !/^\d{4}-\d{2}-\d{2}$/.test(p.finSupport)) e.push(t('cfg.finSupport'));
+  if (p.etatsMembres && !Array.isArray(p.etatsMembres)) e.push(t('cfg.etats'));
+  if (!cfg.fabricant?.nom) e.push(t('cfg.fabricant'));
+  if (cfg.sources?.sbomImportees && !Array.isArray(cfg.sources.sbomImportees)) e.push(t('cfg.sbomImp'));
+  if (cfg.sources?.exclure && !Array.isArray(cfg.sources.exclure)) e.push(t('cfg.exclure'));
   return e;
 }
 

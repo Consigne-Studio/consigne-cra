@@ -2,6 +2,8 @@
 
 Outil en ligne de commande **local** (votre code source n'est jamais envoyé ; par défaut, les noms et versions des paquets sont interrogés auprès des bases publiques OSV et CISA KEV ; il peut aussi fonctionner **entièrement hors ligne** avec des fichiers OSV et KEV locaux), qui prépare les preuves techniques du Cyber Resilience Act (règlement (UE) 2024/2847) : SBOM CycloneDX 1.6, croisement avec OSV et le catalogue CISA KEV, triage et export VEX (CycloneDX, OpenVEX, CSAF), garde-fou d'intégration continue. Licence MIT, aucune dépendance d'exécution, Node.js 20 ou plus récent.
 
+**English:** [README.en.md](README.en.md) — the free edition's interface speaks English with `--lang en`; the paid edition is French only.
+
 Édité par Consigne, qui vend aussi une édition complète (payante) : https://consignestudio.fr/produits/suivi-cra/
 
 ## Ce que fait l'édition libre
@@ -17,7 +19,11 @@ Outil en ligne de commande **local** (votre code source n'est jamais envoyé ; p
 - Elle ne dépose aucun signalement auprès de l'ENISA ou d'un CSIRT.
 - Les données de vulnérabilités viennent d'OSV et de la CISA et peuvent être incomplètes ou en retard.
 - Pas de registre des signalements de l'article 14, pas de dossier technique de l'annexe VII, pas de déclaration UE de conformité, pas de documents Word ou Excel : ces fonctions sont dans l'édition complète, payante (conditions sur la page produit).
-- La check-list [`CHECKLIST-CRA.md`](CHECKLIST-CRA.md) est une aide d'organisation : ses renvois au règlement sont à vérifier sur EUR-Lex.
+- La check-list [`CHECKLIST-CRA.md`](CHECKLIST-CRA.md) est une aide d'organisation : ses renvois au règlement ont été relus sur EUR-Lex le 22 décembre 2026 (voir sa note de vérification) ; seul le texte officiel fait foi.
+
+## Langue
+
+Français par défaut. Anglais : `--lang en` ou `CRA_LANG=en` ; `npm test` lance les tests dans les deux langues.
 
 ## Installation
 
@@ -55,6 +61,7 @@ En ligne : les purl (nom et version des paquets tiers) et les identifiants de vu
 
 ## Aussi dans ce dépôt
 
+- [`CHECKLIST-CRA.en.md`](CHECKLIST-CRA.en.md) : English version of the checklist.
 - [`CHECKLIST-CRA.md`](CHECKLIST-CRA.md) : check-list libre des obligations d'un fabricant, avec renvois aux articles et annexes du règlement.
 - [`CHANGELOG.md`](CHANGELOG.md), [`SECURITY.md`](SECURITY.md).
 

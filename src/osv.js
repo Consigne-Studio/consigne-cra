@@ -1,5 +1,6 @@
 // Recherche de vulnérabilités : OSV en ligne (api.osv.dev) ou base OSV hors ligne
 // (dossier de JSON ou archives .zip publiées par OSV), croisée avec le catalogue KEV.
+import { t } from './i18n.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ECOSYSTEME_OSV } from './purl.js';
@@ -71,7 +72,7 @@ export async function interrogerOsv(composants, { fetch = globalThis.fetch, cach
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ queries: lot.map((c) => ({ package: { purl: c.purl } })) }),
     });
-    if (!rep.ok) throw new Error(`OSV a répondu ${rep.status} à la requête groupée.`);
+    if (!rep.ok) throw new Error(t('osv.groupe', { statut: rep.status }));
     const json = await rep.json();
     for (const r of json.results || []) for (const v of r.vulns || []) ids.add(v.id);
   }
@@ -83,7 +84,7 @@ export async function interrogerOsv(composants, { fetch = globalThis.fetch, cach
       continue;
     }
     const rep = await fetch(`${api}/vulns/${encodeURIComponent(id)}`);
-    if (!rep.ok) throw new Error(`OSV a répondu ${rep.status} pour ${id}.`);
+    if (!rep.ok) throw new Error(t('osv.id', { statut: rep.status, id }));
     const v = await rep.json();
     if (fichierCache) {
       fs.mkdirSync(cache, { recursive: true });

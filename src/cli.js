@@ -8,34 +8,49 @@ import { enrichir, registreVide } from './triage.js';
 import { verifier, formater } from './verifier.js';
 import { VERSION_OUTIL } from './version-outil.js';
 import fs from 'node:fs';
+import { MSG, t, choisirLangue, detecterLangue, ALIAS_COMMANDES, ALIAS_OPTIONS, ALIAS_STATUTS, ALIAS_GRAVITES, ALIAS_FORMATS } from './i18n.js';
 
-export const AIDE = `consigne-cra ${VERSION_OUTIL} (édition libre, MIT) — inventaire et vulnérabilités pour le Cyber Resilience Act
-
-Usage : cra <commande> [options]
-
-  init [--nom <produit>]          Crée cra.config.json
-  sbom                            SBOM CycloneDX 1.6 (cra-sortie/sbom.cdx.json)
-  scan [--hors-ligne <chemin>]... [--kev <fichier>] [--sans-kev]
-                                  Vulnérabilités OSV (en ligne ou hors ligne) et exploitation active (CISA KEV)
-  triage [<ID> --statut <s> ...]  Décisions d'analyse (VEX)
-  vex                             Export CycloneDX, OpenVEX, CSAF 2.0
-  verifier [--seuil <gravité>] [--format texte|json|github]   Garde-fou CI
-
-Édition complète : échéances et brouillons de signalement (art. 14), exigences de l'annexe I,
-dossier technique de l'annexe VII, tableau de bord, gabarits (procédure, politique, security.txt).`;
+export const AIDE = MSG.fr.aide;
 
 export async function executer(argv, deps = {}) {
   const d = { cwd: process.cwd(), fetch: globalThis.fetch, maintenant: new Date(), ...deps };
   const out = deps.sortie || new Sortie();
   const { pos, opt } = analyserArgs(argv);
-  const [commande, ...reste] = pos;
+  const precedente = choisirLangue('fr');
   try {
-    if (!commande || commande === 'aide' || opt.aide || opt.help) { out.ecrire(AIDE); return 0; }
+    choisirLangue(detecterLangue(opt));
+  } catch (e) {
+    out.erreur(e.message);
+    return 2;
+  }
+  try {
+    return await dispatcher(pos, normaliser(opt), d, out);
+  } finally {
+    choisirLangue(precedente);
+  }
+}
+
+// Alias anglais : options, valeurs de statut, de gravité et de format.
+function normaliser(opt) {
+  const o = { ...opt };
+  for (const [en, fr] of Object.entries(ALIAS_OPTIONS)) if (o[en] !== undefined && o[fr] === undefined) o[fr] = o[en];
+  const v = (cle, table) => { const x = texte(o[cle]); if (x && table[x]) o[cle] = table[x]; };
+  v('statut', ALIAS_STATUTS);
+  v('seuil', ALIAS_GRAVITES);
+  v('format', ALIAS_FORMATS);
+  return o;
+}
+
+async function dispatcher(pos, opt, d, out) {
+  const commande = ALIAS_COMMANDES[pos[0]] || pos[0];
+  const reste = pos.slice(1);
+  try {
+    if (!commande || commande === 'aide' || opt.aide || opt.help) { out.ecrire(t('aide')); return 0; }
     if (commande === 'version' || opt.version) { out.ecrire(VERSION_OUTIL); return 0; }
     if (commande === 'init') {
       const chemin = path.resolve(d.cwd, texte(opt.config) || NOM_CONFIG);
-      if (fs.existsSync(chemin)) out.ecrire(`${path.basename(chemin)} existe déjà : conservé.`);
-      else { ecrireJson(chemin, modeleConfig(texte(opt.nom) || path.basename(path.dirname(chemin)))); out.ecrire(`Créé : ${path.basename(chemin)}`); }
+      if (fs.existsSync(chemin)) out.ecrire(t('init.existe', { fichier: path.basename(chemin) }));
+      else { ecrireJson(chemin, modeleConfig(texte(opt.nom) || path.basename(path.dirname(chemin)))); out.ecrire(t('init.cree', { fichier: path.basename(chemin) })); }
       return 0;
     }
     const cfg = chargerConfig(path.resolve(d.cwd, texte(opt.config) || NOM_CONFIG));
@@ -54,12 +69,12 @@ export async function executer(argv, deps = {}) {
       }
       default:
         out.erreur(['incident', 'exigence', 'exigences', 'dossier', 'tableau', 'gabarits', 'tout'].includes(commande)
-          ? `« ${commande} » fait partie de l'édition complète de consigne-cra.`
-          : `Commande inconnue : ${commande}. « cra aide » pour la liste.`);
+          ? t('cmd.complete', { cmd: commande })
+          : t('cmd.inconnue', { cmd: commande }));
         return 2;
     }
   } catch (e) {
-    out.erreur(e instanceof ErreurConfig ? e.message : `Erreur : ${e.message}`);
+    out.erreur(e instanceof ErreurConfig ? e.message : t('erreur', { msg: e.message }));
     return 2;
   }
 }

@@ -1,6 +1,7 @@
 // Registre de triage (analyse d'exploitabilité) et exports VEX : CycloneDX 1.6, OpenVEX 0.2, CSAF 2.0.
 import crypto from 'node:crypto';
 import { VERSION_OUTIL } from './version-outil.js';
+import { t, nomsStatuts } from './i18n.js';
 
 export const STATUTS = {
   en_analyse: { cdx: 'in_triage', openvex: 'under_investigation', csaf: 'under_investigation', libelle: 'En analyse' },
@@ -37,11 +38,11 @@ export function decisionPour(registre, constat) {
 
 export function enregistrerDecision(registre, { id, purl, statut, justification, detail, reponse, auteur, date = new Date() }) {
   const erreurs = [];
-  if (!STATUTS[statut]) erreurs.push(`statut inconnu « ${statut} » (valeurs : ${Object.keys(STATUTS).join(', ')})`);
-  if ((statut === 'non_affecte') && !justification && !detail) erreurs.push('un statut non_affecte exige --justification ou --detail (preuve attendue par un auditeur)');
-  if (justification && !JUSTIFICATIONS[justification]) erreurs.push(`justification inconnue « ${justification} » (valeurs : ${Object.keys(JUSTIFICATIONS).join(', ')})`);
-  if (reponse && !REPONSES.includes(reponse)) erreurs.push(`réponse inconnue « ${reponse} » (valeurs : ${REPONSES.join(', ')})`);
-  if (statut === 'affecte' && !detail && !reponse) erreurs.push('un statut affecte exige --reponse ou --detail (action prévue)');
+  if (!STATUTS[statut]) erreurs.push(t('triage.e.statut', { v: statut, valeurs: nomsStatuts(Object.keys(STATUTS)).join(', ') }));
+  if ((statut === 'non_affecte') && !justification && !detail) erreurs.push(t('triage.e.nonAffecte'));
+  if (justification && !JUSTIFICATIONS[justification]) erreurs.push(t('triage.e.justif', { v: justification, valeurs: Object.keys(JUSTIFICATIONS).join(', ') }));
+  if (reponse && !REPONSES.includes(reponse)) erreurs.push(t('triage.e.reponse', { v: reponse, valeurs: REPONSES.join(', ') }));
+  if (statut === 'affecte' && !detail && !reponse) erreurs.push(t('triage.e.affecte'));
   if (erreurs.length) throw new Error(erreurs.join('\n'));
   const k = cleDecision(id, purl);
   const avant = registre.decisions[k];
@@ -96,7 +97,7 @@ export function vexCycloneDx(cfg, constats, horodatage = new Date()) {
           state: STATUTS[c.statut]?.cdx || 'in_triage',
           justification: d?.justification || undefined,
           response: d?.reponse ? [d.reponse] : undefined,
-          detail: d?.detail || (c.statut === 'non_trie' ? 'Pas encore analysée.' : undefined),
+          detail: d?.detail || (c.statut === 'non_trie' ? t('vex.pasAnalysee') : undefined),
           lastUpdated: d?.date || undefined,
         },
         affects: liste.map((x) => ({ ref: x.purl })),
@@ -126,10 +127,10 @@ export function vexOpenVex(cfg, constats, horodatage = new Date()) {
       };
       if (statut === 'not_affected') {
         if (d?.justification) s.justification = JUSTIFICATIONS[d.justification].openvex;
-        s.impact_statement = d?.detail || (c.statut === 'faux_positif' ? 'Faux positif de la détection automatique.' : undefined);
-        if (!s.justification && !s.impact_statement) s.impact_statement = 'Non affecté.';
+        s.impact_statement = d?.detail || (c.statut === 'faux_positif' ? t('vex.fauxPositif') : undefined);
+        if (!s.justification && !s.impact_statement) s.impact_statement = t('vex.nonAffecte');
       }
-      if (statut === 'affected') s.action_statement = d?.detail || `Réponse prévue : ${d?.reponse}`;
+      if (statut === 'affected') s.action_statement = d?.detail || t('vex.reponsePrevue', { reponse: d?.reponse });
       if (statut === 'under_investigation' && d?.detail) s.status_notes = d.detail;
       return s;
     }),
@@ -161,7 +162,7 @@ export function vexCsaf(cfg, constats, horodatage = new Date()) {
         version: '1',
         initial_release_date: date,
         current_release_date: date,
-        revision_history: [{ date, number: '1', summary: 'Version générée par consigne-cra.' }],
+        revision_history: [{ date, number: '1', summary: t('vex.version') }],
         generator: { engine: { name: 'consigne-cra', version: VERSION_OUTIL } },
       },
     },
@@ -189,10 +190,10 @@ export function vexCsaf(cfg, constats, horodatage = new Date()) {
         const d = c.decision;
         if (csaf === 'known_not_affected') {
           if (d?.justification) flags.push({ label: JUSTIFICATIONS[d.justification].csaf, product_ids: [idRelation(c.purl)] });
-          else threats.push({ category: 'impact', details: d?.detail || 'Faux positif.', product_ids: [idRelation(c.purl)] });
+          else threats.push({ category: 'impact', details: d?.detail || t('vex.fauxPositifCourt'), product_ids: [idRelation(c.purl)] });
         }
         if (csaf === 'known_affected') {
-          remediations.push({ category: d?.reponse === 'workaround_available' ? 'workaround' : d?.reponse === 'will_not_fix' || d?.reponse === 'can_not_fix' ? 'no_fix_planned' : 'vendor_fix', details: d?.detail || `Mettre à jour vers ${c.correctifs.join(' ou ') || 'une version corrigée'}.`, product_ids: [idRelation(c.purl)] });
+          remediations.push({ category: d?.reponse === 'workaround_available' ? 'workaround' : d?.reponse === 'will_not_fix' || d?.reponse === 'can_not_fix' ? 'no_fix_planned' : 'vendor_fix', details: d?.detail || t('vex.maj', { versions: c.correctifs.join(t('vex.ou')) }), product_ids: [idRelation(c.purl)] });
         }
       }
       const c = liste[0];

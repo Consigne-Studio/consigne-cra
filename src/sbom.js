@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { purl, lirePurl } from './purl.js';
 import { trouverVerrous, lireVerrou } from './lockfiles/index.js';
 import { VERSION_OUTIL } from './version-outil.js';
+import { t } from './i18n.js';
 
 export function collecterComposants(cfg) {
   const verrous = trouverVerrous(cfg.racine, 4, cfg.sources?.exclure || []);
@@ -57,7 +58,7 @@ export function importerSbom(chemin) {
       res.push({ type: lu?.type || 'generic', nom: lu?.nom || p.name, version: p.versionInfo || lu?.version, purl: ref.referenceLocator.replace(/\?.*$/, ''), portee: 'run', direct: false, source, licences: p.licenseConcluded && p.licenseConcluded !== 'NOASSERTION' ? [p.licenseConcluded] : [] });
     }
   } else {
-    throw new Error(`${source} : format SBOM non reconnu (CycloneDX JSON ou SPDX JSON attendu).`);
+    throw new Error(t('sbom.format', { source }));
   }
   return res;
 }
@@ -118,18 +119,18 @@ function hashCdx(integrite) {
 // Contrôle minimal de structure (champs exigés par CycloneDX 1.6 et utiles au CRA).
 export function verifierSbom(bom) {
   const e = [];
-  if (bom.bomFormat !== 'CycloneDX') e.push('bomFormat doit valoir CycloneDX');
-  if (bom.specVersion !== '1.6') e.push('specVersion 1.6 attendue');
-  if (!/^urn:uuid:[0-9a-f-]{36}$/.test(bom.serialNumber || '')) e.push('serialNumber doit être un urn:uuid');
-  if (!bom.metadata?.component?.name) e.push('metadata.component.name manquant');
-  if (!bom.metadata?.manufacturer?.name) e.push('metadata.manufacturer.name manquant (fabricant)');
+  if (bom.bomFormat !== 'CycloneDX') e.push(t('sbom.v.format'));
+  if (bom.specVersion !== '1.6') e.push(t('sbom.v.spec'));
+  if (!/^urn:uuid:[0-9a-f-]{36}$/.test(bom.serialNumber || '')) e.push(t('sbom.v.serial'));
+  if (!bom.metadata?.component?.name) e.push(t('sbom.v.nom'));
+  if (!bom.metadata?.manufacturer?.name) e.push(t('sbom.v.fabricant'));
   const refs = new Set();
   for (const c of bom.components || []) {
-    if (!c.name || !c.version) e.push(`composant sans nom ou version : ${JSON.stringify(c).slice(0, 80)}`);
-    if (!c.purl) e.push(`composant sans purl : ${c.name}`);
-    if (refs.has(c['bom-ref'])) e.push(`bom-ref en double : ${c['bom-ref']}`);
+    if (!c.name || !c.version) e.push(t('sbom.v.compNomVersion', { c: JSON.stringify(c).slice(0, 80) }));
+    if (!c.purl) e.push(t('sbom.v.compPurl', { nom: c.name }));
+    if (refs.has(c['bom-ref'])) e.push(t('sbom.v.refDouble', { ref: c['bom-ref'] }));
     refs.add(c['bom-ref']);
   }
-  for (const d of bom.dependencies || []) for (const r of d.dependsOn || []) if (!refs.has(r)) e.push(`dépendance vers un bom-ref absent : ${r}`);
+  for (const d of bom.dependencies || []) for (const r of d.dependsOn || []) if (!refs.has(r)) e.push(t('sbom.v.depAbsente', { ref: r }));
   return e;
 }

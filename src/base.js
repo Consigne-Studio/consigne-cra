@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { lireJson, ecrireJson } from './config.js';
+import { t, libelleGravite, nomsStatuts } from './i18n.js';
 import { collecterComposants, construireCycloneDx, verifierSbom } from './sbom.js';
 import { chargerBaseHorsLigne, interrogerOsv, correler, chargerKev, indexKev, URLS_KEV, API_OSV } from './osv.js';
 import { registreVide as triageVide, enregistrerDecision, enrichir, STATUTS, JUSTIFICATIONS, REPONSES, vexCycloneDx, vexOpenVex, vexCsaf } from './triage.js';
@@ -54,11 +55,11 @@ export function sbom(cfg, out, maintenant) {
   const { verrous, composants } = collecterComposants(cfg);
   const bom = construireCycloneDx(cfg, composants, maintenant);
   const erreurs = verifierSbom(bom);
-  if (erreurs.length) throw new Error(`SBOM invalide :\n- ${erreurs.join('\n- ')}`);
+  if (erreurs.length) throw new Error(t('sbom.invalide', { liste: erreurs.join('\n- ') }));
   const f = fichiers(cfg);
   ecrireJson(f.sbom, bom);
-  out.ecrire(`SBOM : ${composants.length} composants depuis ${verrous.length} verrou(s)${cfg.sources?.sbomImportees?.length ? ` et ${cfg.sources.sbomImportees.length} SBOM importée(s)` : ''} → ${path.relative(process.cwd(), f.sbom) || f.sbom}`);
-  if (!verrous.length && !cfg.sources?.sbomImportees?.length) out.erreur('Attention : aucun fichier de verrouillage trouvé sous ' + cfg.racine);
+  out.ecrire(t('sbom.resume', { n: composants.length, verrous: verrous.length, importees: cfg.sources?.sbomImportees?.length || 0, fichier: path.relative(process.cwd(), f.sbom) || f.sbom }));
+  if (!verrous.length && !cfg.sources?.sbomImportees?.length) out.erreur(t('sbom.sansVerrou', { racine: cfg.racine }));
   return bom;
 }
 
@@ -76,10 +77,10 @@ export async function scan(cfg, opt, out, deps) {
     const r = chargerBaseHorsLigne(horsLigne, composants);
     enregistrements = r.enregistrements;
     const dates = horsLigne.map((p) => fs.statSync(p).mtime.toISOString().slice(0, 10));
-    base = `OSV hors ligne (${r.lus} enregistrements lus, fichiers du ${[...new Set(dates)].join(', ')})`;
+    base = t('scan.baseHorsLigne', { lus: r.lus, dates: [...new Set(dates)].join(', ') });
   } else {
     enregistrements = await interrogerOsv(composants, { fetch: deps.fetch, cache: path.join(f.cache, 'osv'), api: process.env.CRA_OSV_API || API_OSV });
-    base = `OSV en ligne (${process.env.CRA_OSV_API || 'api.osv.dev'})`;
+    base = t('scan.baseEnLigne', { api: process.env.CRA_OSV_API || 'api.osv.dev' });
   }
   let kev = null;
   let kevSource = null;
@@ -91,7 +92,7 @@ export async function scan(cfg, opt, out, deps) {
       kev = await telechargerKev(f.cache, deps.fetch, out);
       kevSource = kev ? 'cisa.gov' : null;
     } else {
-      out.erreur('Attention : mode hors ligne sans --kev, l\'exploitation active (art. 14) ne sera pas détectée.');
+      out.erreur(t('scan.horsLigneSansKev'));
     }
   }
   const constats = correler(composants, enregistrements, kev);
@@ -100,7 +101,7 @@ export async function scan(cfg, opt, out, deps) {
   const triage = lireJson(f.triage, triageVide());
   const enr = enrichir(constats, triage);
   const ids = new Set(constats.map((c) => c.id)).size;
-  out.ecrire(`Analyse : ${composants.length} composants, ${ids} vulnérabilité(s), ${constats.length} constat(s), dont ${constats.filter((c) => c.exploitee).length} exploité(s) activement ; ${enr.filter((c) => c.statut === 'non_trie').length} sans décision.`);
+  out.ecrire(t('scan.resume', { composants: composants.length, ids, constats: constats.length, exploitees: constats.filter((c) => c.exploitee).length, sansDecision: enr.filter((c) => c.statut === 'non_trie').length }));
   return resultat;
 }
 
@@ -121,7 +122,7 @@ async function telechargerKev(cache, fetchFn, out) {
       const rep = await fetchFn(url);
       if (!rep.ok) throw new Error(`HTTP ${rep.status}`);
       const doc = await rep.json();
-      if (!Array.isArray(doc.vulnerabilities)) throw new Error('format inattendu');
+      if (!Array.isArray(doc.vulnerabilities)) throw new Error(t('kev.formatInattendu'));
       fs.mkdirSync(cache, { recursive: true });
       fs.writeFileSync(p, JSON.stringify(doc));
       return indexKev(doc);
@@ -129,8 +130,8 @@ async function telechargerKev(cache, fetchFn, out) {
       derniere = e;
     }
   }
-  if (fs.existsSync(p)) { out.erreur(`KEV indisponible (${derniere.message}) : copie locale du ${fs.statSync(p).mtime.toISOString().slice(0, 10)} utilisée.`); return chargerKev(p); }
-  out.erreur(`Attention : catalogue KEV indisponible (${derniere.message}). Utilisez --kev <fichier> ; l'exploitation active ne sera pas détectée.`);
+  if (fs.existsSync(p)) { out.erreur(t('kev.copieLocale', { msg: derniere.message, date: fs.statSync(p).mtime.toISOString().slice(0, 10) })); return chargerKev(p); }
+  out.erreur(t('kev.indisponible', { msg: derniere.message }));
   return null;
 }
 
@@ -140,11 +141,11 @@ export function triage(cfg, pos, opt, out, maintenant) {
   const registre = lireJson(f.triage, triageVide());
   const [id] = pos;
   if (!id) {
-    if (!scanRes) throw new Error('Aucune analyse : lancez « cra scan ».');
+    if (!scanRes) throw new Error(t('triage.aucuneAnalyse'));
     const a = enrichir(scanRes.constats, registre).filter((c) => c.statut === 'non_trie');
-    if (!a.length) { out.ecrire('Tous les constats ont une décision.'); return; }
-    for (const c of a) out.ecrire(`${c.exploitee ? 'KEV ' : '    '}${c.gravite.padEnd(9)} ${c.id.padEnd(22)} ${c.composant}@${c.version}  ${c.resume.slice(0, 70)}`);
-    out.ecrire(`\n${a.length} constat(s) sans décision. Statuts : ${Object.keys(STATUTS).join(', ')}. Justifications : ${Object.keys(JUSTIFICATIONS).join(', ')}. Réponses : ${REPONSES.join(', ')}.`);
+    if (!a.length) { out.ecrire(t('triage.tousDecides')); return; }
+    for (const c of a) out.ecrire(`${c.exploitee ? 'KEV ' : '    '}${libelleGravite(c.gravite).padEnd(9)} ${c.id.padEnd(22)} ${c.composant}@${c.version}  ${c.resume.slice(0, 70)}`);
+    out.ecrire(t('triage.liste', { n: a.length, statuts: nomsStatuts(Object.keys(STATUTS)).join(', '), justifs: Object.keys(JUSTIFICATIONS).join(', '), reponses: REPONSES.join(', ') }));
     return;
   }
   let purls = [null];
@@ -153,27 +154,27 @@ export function triage(cfg, pos, opt, out, maintenant) {
     if (comp.startsWith('pkg:')) purls = [comp];
     else {
       const trouves = [...new Set((scanRes?.constats || []).filter((c) => (c.id === id || c.aliases.includes(id)) && c.composant === comp).map((c) => c.purl))];
-      if (!trouves.length) throw new Error(`Aucun constat ${id} pour le composant « ${comp} » dans la dernière analyse.`);
+      if (!trouves.length) throw new Error(t('triage.aucunConstat', { id, comp }));
       purls = trouves;
     }
   } else if (scanRes && !scanRes.constats.some((c) => c.id === id || c.aliases.includes(id))) {
-    out.erreur(`Attention : ${id} n'apparaît pas dans la dernière analyse ; décision enregistrée quand même.`);
+    out.erreur(t('triage.absent', { id }));
   }
   for (const purl of purls) {
     enregistrerDecision(registre, { id, purl, statut: texte(opt.statut), justification: texte(opt.justification), detail: texte(opt.detail), reponse: texte(opt.reponse), auteur: auteurPar(opt), date: maintenant });
   }
   ecrireJson(f.triage, registre);
-  out.ecrire(`Décision enregistrée : ${id}${purls[0] ? ' / ' + purls.join(', ') : ''} → ${texte(opt.statut)}`);
+  out.ecrire(t('triage.enregistre', { id, purls: purls[0] ? purls.join(', ') : '', statut: nomsStatuts([texte(opt.statut)])[0] }));
 }
 
 export function vex(cfg, out, maintenant) {
   const f = fichiers(cfg);
   const scanRes = lireJson(f.scan, null);
-  if (!scanRes) throw new Error('Aucune analyse : lancez « cra scan ».');
+  if (!scanRes) throw new Error(t('triage.aucuneAnalyse'));
   const constats = enrichir(scanRes.constats, lireJson(f.triage, triageVide()));
   const d = cfg.dossierSortie;
   ecrireJson(path.join(d, 'vex.cdx.json'), vexCycloneDx(cfg, constats, maintenant));
   ecrireJson(path.join(d, 'vex.openvex.json'), vexOpenVex(cfg, constats, maintenant));
   ecrireJson(path.join(d, 'vex.csaf.json'), vexCsaf(cfg, constats, maintenant));
-  out.ecrire(`VEX : ${constats.length} déclaration(s) → vex.cdx.json, vex.openvex.json, vex.csaf.json`);
+  out.ecrire(t('vex.resume', { n: constats.length }));
 }

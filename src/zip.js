@@ -1,4 +1,5 @@
 // Lecteur ZIP minimal (répertoire central, méthodes 0 et 8) pour les archives OSV hors ligne.
+import { t } from './i18n.js';
 import zlib from 'node:zlib';
 
 export function* entreesZip(buf) {
@@ -6,7 +7,7 @@ export function* entreesZip(buf) {
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { fin = i; break; }
   }
-  if (fin < 0) throw new Error('Archive ZIP invalide : fin de répertoire central introuvable.');
+  if (fin < 0) throw new Error(t('zip.fin'));
   let n = buf.readUInt16LE(fin + 10);
   let pos = buf.readUInt32LE(fin + 16);
   // ZIP64 : les archives OSV complètes peuvent dépasser 65 535 entrées.
@@ -19,7 +20,7 @@ export function* entreesZip(buf) {
     }
   }
   for (let k = 0; k < n; k++) {
-    if (buf.readUInt32LE(pos) !== 0x02014b50) throw new Error('Archive ZIP invalide : entrée du répertoire central attendue.');
+    if (buf.readUInt32LE(pos) !== 0x02014b50) throw new Error(t('zip.entree'));
     const methode = buf.readUInt16LE(pos + 10);
     let taille = buf.readUInt32LE(pos + 20);
     const lNom = buf.readUInt16LE(pos + 28);
