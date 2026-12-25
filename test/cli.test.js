@@ -9,7 +9,7 @@ import { executer } from '../src/cli.js';
 import { MSG, choisirLangue } from '../src/i18n.js';
 
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MAINTENANT = new Date('2026-12-22T12:00:00Z');
+const MAINTENANT = new Date('2026-10-24T12:00:00Z');
 
 function projet() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cra-test-'));
@@ -147,4 +147,24 @@ test('catalogues de messages : mêmes clés et mêmes paramètres en français e
     }
   }
   choisirLangue('fr');
+});
+
+test('base vide ou ancienne : « non contrôlé » dans les deux langues, et le garde-fou bloque', async () => {
+  const { tmp, cwd } = projet();
+  fs.mkdirSync(path.join(tmp, 'demo', 'vide'));
+  await cra(cwd, ['sbom']);
+  let r = await cra(cwd, ['scan', '--hors-ligne', '../vide', '--sans-kev']);
+  assert.match(r.out, /0 constat\(s\), exploitation active non contrôlée/);
+  assert.match(r.err, /Non contrôlé : 74 composant\(s\) sur 74.*L'absence de constat ne prouve rien/);
+  r = await cra(cwd, ['verifier']);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /BLOQUANT {2}Vulnérabilités : Non contrôlé/);
+  r = await cra(cwd, ['scan', '--offline', '../vide', '--no-kev', '--lang', 'en']);
+  assert.match(r.err, /Not checked: 74 of 74 component\(s\) not checked/);
+  assert.doesNotMatch(r.err + r.out, /contrôl|composant/);
+  const tard = [];
+  await executer(['scan', '--hors-ligne', '../base-osv', '--kev', '../kev-extrait.json'], { cwd, maintenant: new Date('2027-03-01T00:00:00Z'), sortie: { ecrire() {}, erreur: (x) => tard.push(x) } });
+  assert.match(tard.join('\n'), /Non contrôlé \(base du 23\/10\/2026\) : base de plus de 30 jours/);
+  r = await cra(cwd, HORS_LIGNE_FR);
+  assert.match(r.out, /Contrôlé \(base du 23\/10\/2026\)/);
 });

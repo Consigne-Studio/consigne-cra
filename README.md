@@ -11,7 +11,7 @@ Outil en ligne de commande **local** (votre code source n'est jamais envoyé ; p
 - `cra sbom` : SBOM CycloneDX 1.6 depuis npm (package-lock.json, npm-shrinkwrap.json, yarn.lock, pnpm-lock.yaml), NuGet (packages.lock.json), PyPI (requirements.txt, poetry.lock), Cargo (Cargo.lock), Go (go.mod), Composer (composer.lock) ; import de SBOM CycloneDX ou SPDX JSON (micrologiciel, composants hors gestionnaire de paquets).
 - `cra scan` : vulnérabilités OSV, avec fusion des alias et CVSS 3.x ; exploitation active d'après le catalogue CISA KEV ; mode `--hors-ligne` avec un export OSV `all.zip` et un fichier KEV local.
 - `cra triage` et `cra vex` : décision par vulnérabilité, avec historique ; exports `vex.cdx.json`, `vex.openvex.json`, `vex.csaf.json`.
-- `cra verifier` : code de sortie 1 s'il reste un point bloquant : SBOM ou analyse absente, SBOM vide ou invalide, vulnérabilité activement exploitée (KEV) restée sans décision, en analyse ou « affectée » sans correctif noté, ou vulnérabilité sans décision au-dessus du seuil de gravité (`haute` par défaut, option `--seuil`). Formats texte, JSON, annotations GitHub.
+- `cra verifier` : code de sortie 1 s'il reste un point bloquant : SBOM ou analyse absente, vulnérabilités non contrôlées (base hors ligne vide ou de plus de 30 jours, inventaire modifié depuis l'analyse), SBOM vide ou invalide, vulnérabilité activement exploitée (KEV) restée sans décision, en analyse ou « affectée » sans correctif noté, ou vulnérabilité sans décision au-dessus du seuil de gravité (`haute` par défaut, option `--seuil`). Formats texte, JSON, annotations GitHub.
 
 ## Ce qu'elle ne fait pas
 
@@ -53,7 +53,7 @@ cd demo/passerelle-atelier
 cra sbom && cra scan --hors-ligne ../base-osv --kev ../kev-extrait.json && cra verifier
 ```
 
-Le garde-fou signale ici des points bloquants : c'est voulu, le produit de démonstration embarque des versions vulnérables.
+Le garde-fou signale ici des points bloquants : c'est voulu, le produit de démonstration embarque des versions vulnérables. La base fournie date du 23 octobre 2026 : passé 30 jours, l'analyse affiche aussi « Non contrôlé », comme elle le ferait avec votre propre base trop ancienne.
 
 ## Ce qui sort de votre poste
 

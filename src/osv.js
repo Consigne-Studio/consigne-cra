@@ -1,12 +1,12 @@
 // Recherche de vulnérabilités : OSV en ligne (api.osv.dev) ou base OSV hors ligne
 // (dossier de JSON ou archives .zip publiées par OSV), croisée avec le catalogue KEV.
-import { t } from './i18n.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ECOSYSTEME_OSV } from './purl.js';
 import { versionAffectee, versionsCorrectives } from './version.js';
 import { graviteOsv, ORDRE_GRAVITE } from './cvss.js';
 import { entreesZip } from './zip.js';
+import { t } from './i18n.js';
 
 export const API_OSV = 'https://api.osv.dev/v1';
 // Source officielle, puis le dépôt GitHub tenu par la CISA (même contenu) en secours.
@@ -16,7 +16,8 @@ export const URLS_KEV = [
 ];
 
 const normNom = (eco, nom) => (eco === 'PyPI' ? nom.toLowerCase().replace(/[-_.]+/g, '-') : nom);
-const cle = (eco, nom) => `${eco}|${normNom(eco, nom)}`;
+export const MANIFESTE_BASE = 'consigne-cra-base-allegee';
+export const cle = (eco, nom) => `${eco}|${normNom(eco, nom)}`;
 
 function cibles(composants) {
   const m = new Map();
@@ -34,12 +35,33 @@ function cibles(composants) {
 export function chargerBaseHorsLigne(chemins, composants) {
   const voulus = cibles(composants);
   const enregistrements = new Map();
+  const ecosystemes = {};
   let lus = 0;
-  const examiner = (texte) => {
-    lus++;
+  let illisibles = 0;
+  // Une base allégée (scripts/extraire-base.mjs) porte un manifeste : date et taille de la base
+  // d'origine, paquets pour lesquels elle a été préparée.
+  const manifester = (m) => {
+    for (const [eco, e] of Object.entries(m.ecosystemes || {})) {
+      const paquets = new Set((m.paquets || []).filter((p) => p.startsWith(`${eco}|`)));
+      ecosystemes[eco] = { ...ecosystemes[eco], fiches: e.fiches, derniereFiche: e.derniereFiche, fichier: e.fichier, paquets, manifeste: true };
+    }
+  };
+  const compter = (v, fichier) => {
+    for (const eco of new Set(v.affected.map((a) => a.package?.ecosystem?.split(':')[0]).filter(Boolean))) {
+      const e = ecosystemes[eco] ||= { fiches: 0, derniereFiche: null, fichier };
+      if (e.manifeste) continue;
+      e.fiches++;
+      if (v.modified && (!e.derniereFiche || new Date(v.modified) > new Date(e.derniereFiche))) e.derniereFiche = new Date(v.modified).toISOString();
+      if (fichier > e.fichier) e.fichier = fichier;
+    }
+  };
+  const examiner = (texte, fichier) => {
     let v;
-    try { v = JSON.parse(texte); } catch { return; }
-    if (!v?.id || !Array.isArray(v.affected)) return;
+    try { v = JSON.parse(texte); } catch { illisibles++; return; }
+    if (v?.manifeste === MANIFESTE_BASE) { manifester(v); return; }
+    if (!v?.id || !Array.isArray(v.affected)) { illisibles++; return; }
+    lus++;
+    compter(v, fichier);
     if (v.affected.some((a) => a.package && voulus.has(cle(a.package.ecosystem?.split(':')[0], a.package.name)))) {
       enregistrements.set(v.id, v);
     }
@@ -49,16 +71,16 @@ export function chargerBaseHorsLigne(chemins, composants) {
     if (st.isDirectory()) {
       for (const e of fs.readdirSync(p)) parcourir(path.join(p, e));
     } else if (p.endsWith('.zip')) {
-      for (const e of entreesZip(fs.readFileSync(p))) if (e.nom.endsWith('.json')) examiner(e.lire().toString('utf8'));
+      for (const e of entreesZip(fs.readFileSync(p))) if (e.nom.endsWith('.json')) examiner(e.lire().toString('utf8'), st.mtime.toISOString());
     } else if (p.endsWith('.json')) {
-      examiner(fs.readFileSync(p, 'utf8'));
+      examiner(fs.readFileSync(p, 'utf8'), st.mtime.toISOString());
     }
   };
   for (const c of [].concat(chemins)) {
     if (!fs.existsSync(c)) throw new Error(`Base OSV introuvable : ${c}`);
     parcourir(c);
   }
-  return { enregistrements: [...enregistrements.values()], lus };
+  return { enregistrements: [...enregistrements.values()], lus, illisibles, ecosystemes, cle };
 }
 
 // Interroge api.osv.dev (requête groupée puis détail de chaque identifiant, avec cache disque).
@@ -66,15 +88,21 @@ export async function interrogerOsv(composants, { fetch = globalThis.fetch, cach
   const avecEco = composants.filter((c) => ECOSYSTEME_OSV[c.type]);
   const ids = new Set();
   for (let i = 0; i < avecEco.length; i += 1000) {
-    const lot = avecEco.slice(i, i + 1000);
-    const rep = await fetch(`${api}/querybatch`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ queries: lot.map((c) => ({ package: { purl: c.purl } })) }),
-    });
-    if (!rep.ok) throw new Error(t('osv.groupe', { statut: rep.status }));
-    const json = await rep.json();
-    for (const r of json.results || []) for (const v of r.vulns || []) ids.add(v.id);
+    let requetes = avecEco.slice(i, i + 1000).map((c) => ({ package: { purl: c.purl } }));
+    // OSV découpe les longues réponses : sans suivre next_page_token, des failles manqueraient.
+    while (requetes.length) {
+      const rep = await fetch(`${api}/querybatch`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ queries: requetes }),
+      });
+      if (!rep.ok) throw new Error(t('osv.groupe', { statut: rep.status }));
+      const json = await rep.json();
+      const resultats = json.results || [];
+      if (resultats.length !== requetes.length) throw new Error(t('osv.incomplet', { n: resultats.length, total: requetes.length }));
+      for (const r of resultats) for (const v of r?.vulns || []) ids.add(v.id);
+      requetes = requetes.flatMap((q, n) => (resultats[n]?.next_page_token ? [{ ...q, page_token: resultats[n].next_page_token }] : []));
+    }
   }
   const enregistrements = [];
   for (const id of ids) {

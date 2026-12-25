@@ -15,7 +15,7 @@ French is the default. For English use `--lang en` or the environment variable `
 - `cra sbom`: CycloneDX 1.6 SBOM from npm (package-lock.json, npm-shrinkwrap.json, yarn.lock, pnpm-lock.yaml), NuGet (packages.lock.json), PyPI (requirements.txt, poetry.lock), Cargo (Cargo.lock), Go (go.mod), Composer (composer.lock); import of CycloneDX or SPDX JSON SBOMs (firmware, components outside a package manager).
 - `cra scan`: OSV vulnerabilities, with alias merging and CVSS 3.x; active exploitation according to the CISA KEV catalogue; `--offline` mode with an OSV `all.zip` export and a local KEV file.
 - `cra triage` and `cra vex`: one decision per vulnerability, with history; exports `vex.cdx.json`, `vex.openvex.json`, `vex.csaf.json`.
-- `cra check` (`verifier` in French): exit code 1 while a blocking issue remains: SBOM or scan missing, empty or invalid SBOM, actively exploited vulnerability (KEV) left without a decision, in triage or "affected" without a noted fix, or a vulnerability without a decision above the severity threshold (`high` by default, option `--threshold`). Output formats: text, JSON, GitHub annotations.
+- `cra check` (`verifier` in French): exit code 1 while a blocking issue remains: SBOM or scan missing, vulnerabilities not checked (offline database empty or older than 30 days, inventory changed since the scan), empty or invalid SBOM, actively exploited vulnerability (KEV) left without a decision, in triage or "affected" without a noted fix, or a vulnerability without a decision above the severity threshold (`high` by default, option `--threshold`). Output formats: text, JSON, GitHub annotations.
 
 ## What it does not do
 
@@ -56,7 +56,7 @@ export CRA_LANG=en
 cra sbom && cra scan --offline ../base-osv --kev ../kev-extrait.json && cra check
 ```
 
-The gate reports blocking issues here: this is intended, the demonstration product ships vulnerable versions.
+The gate reports blocking issues here: this is intended, the demonstration product ships vulnerable versions. The supplied database dates from 23 October 2026: after 30 days the scan also shows "Not checked", as it would with an outdated database of your own.
 
 ## What leaves your machine
 

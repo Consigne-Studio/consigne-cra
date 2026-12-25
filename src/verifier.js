@@ -1,6 +1,7 @@
 // Garde-fou d'intégration continue : liste les points bloquants et fixe le code de sortie.
 import { ORDRE_GRAVITE } from './cvss.js';
 import { verifierSbom } from './sbom.js';
+import { etatControle, etatKev } from './couverture.js';
 import { t, libelleGravite } from './i18n.js';
 
 const dateCourte = (iso) => `${iso.slice(0, 16).replace('T', ' ')} UTC`;
@@ -22,7 +23,11 @@ export function verifier(etat, { seuil = 'haute', maxAgeHeures = 24 * 7 } = {}) 
   else {
     const age = (maintenant - new Date(scan.date)) / 3600e3;
     if (age > maxAgeHeures) avertissements.push({ code: 'scan-ancien', message: t('ver.scanAncien', { age, max: maxAgeHeures }) });
-    if (!scan.kev) avertissements.push({ code: 'kev-absent', message: t('ver.kevAbsent') });
+    const kev = etatKev(scan, maintenant);
+    if (!kev.ok) avertissements.push({ code: 'kev-absent', message: t('ver.kevAbsent', { texte: kev.texte }) });
+    const controle = etatControle(scan, bom, maintenant);
+    if (controle.etat === 'non_controle') bloquants.push({ code: 'vulnerabilites-non-controlees', message: t('ver.controle', { texte: controle.texte }) });
+    else if (controle.etat === 'partiel') avertissements.push({ code: 'controle-partiel', message: t('ver.controle', { texte: controle.texte }) });
   }
 
   for (const c of constats) {
@@ -67,6 +72,6 @@ export function formater(resultat, format = 'texte') {
   const nonTriees = resultat.avertissements.filter((a) => a.code === 'non-triee');
   for (const a of resultat.avertissements) if (a.code !== 'non-triee' || nonTriees.length <= 5) l.push(`${t('ver.attention')}${a.message}`);
   if (nonTriees.length > 5) l.push(`${t('ver.attention')}${t('ver.autres', { n: nonTriees.length })}`);
-  l.push(resultat.ok ? t('ver.ok') : t('ver.ko', { n: resultat.bloquants.length }));
+  l.push(resultat.ok ? t('ver.ok', { incomplet: resultat.avertissements.some((a) => a.code === 'controle-partiel' || a.code === 'kev-absent') }) : t('ver.ko', { n: resultat.bloquants.length }));
   return l.join('\n');
 }

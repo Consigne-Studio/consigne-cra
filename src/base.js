@@ -7,6 +7,7 @@ import { lireJson, ecrireJson } from './config.js';
 import { t, libelleGravite, nomsStatuts } from './i18n.js';
 import { collecterComposants, construireCycloneDx, verifierSbom } from './sbom.js';
 import { chargerBaseHorsLigne, interrogerOsv, correler, chargerKev, indexKev, URLS_KEV, API_OSV } from './osv.js';
+import { mesurerCouverture, empreinteSbom, etatControle, etatKev } from './couverture.js';
 import { registreVide as triageVide, enregistrerDecision, enrichir, STATUTS, JUSTIFICATIONS, REPONSES, vexCycloneDx, vexOpenVex, vexCsaf } from './triage.js';
 
 export const fichiers = (cfg) => ({
@@ -73,11 +74,12 @@ export async function scan(cfg, opt, out, deps) {
   const horsLigne = liste(opt['hors-ligne']).map((p) => path.resolve(deps.cwd, p));
   let enregistrements;
   let base;
+  let source = null;
   if (horsLigne.length) {
     const r = chargerBaseHorsLigne(horsLigne, composants);
     enregistrements = r.enregistrements;
-    const dates = horsLigne.map((p) => fs.statSync(p).mtime.toISOString().slice(0, 10));
-    base = t('scan.baseHorsLigne', { lus: r.lus, dates: [...new Set(dates)].join(', ') });
+    source = r;
+    base = t('scan.baseHorsLigne', { lus: r.lus, illisibles: r.illisibles });
   } else {
     enregistrements = await interrogerOsv(composants, { fetch: deps.fetch, cache: path.join(f.cache, 'osv'), api: process.env.CRA_OSV_API || API_OSV });
     base = t('scan.baseEnLigne', { api: process.env.CRA_OSV_API || 'api.osv.dev' });
@@ -96,12 +98,19 @@ export async function scan(cfg, opt, out, deps) {
     }
   }
   const constats = correler(composants, enregistrements, kev);
-  const resultat = { date: deps.maintenant.toISOString(), base, kev: kev ? { version: kev.version, date: kev.date, source: kevSource } : null, composants: composants.length, constats };
+  const resultat = { date: deps.maintenant.toISOString(), base, kev: kev ? { version: kev.version, date: kev.date, source: kevSource, entrees: kev.index.size } : null, composants: composants.length, couverture: { ...mesurerCouverture(composants, { base: source, maintenant: deps.maintenant }), empreinte: empreinteSbom(bom) }, constats };
+  const controle = etatControle(resultat, bom, deps.maintenant);
+  const suiviKev = etatKev(resultat, deps.maintenant);
   ecrireJson(f.scan, resultat);
   const triage = lireJson(f.triage, triageVide());
   const enr = enrichir(constats, triage);
   const ids = new Set(constats.map((c) => c.id)).size;
-  out.ecrire(t('scan.resume', { composants: composants.length, ids, constats: constats.length, exploitees: constats.filter((c) => c.exploitee).length, sansDecision: enr.filter((c) => c.statut === 'non_trie').length }));
+  out.ecrire(t('scan.resume', { composants: composants.length, ids, constats: constats.length, exploitees: constats.filter((c) => c.exploitee).length, kev: suiviKev.texte, sansDecision: enr.filter((c) => c.statut === 'non_trie').length }));
+  if (controle.etat === 'controle') out.ecrire(`${controle.texte}.`);
+  else out.erreur(t('scan.nonControle', { texte: controle.texte, vide: !constats.length }));
+  const { nonControles } = resultat.couverture;
+  for (const n of nonControles.slice(0, 10)) out.erreur(t('scan.composantNonControle', { nom: n.nom, version: n.version, raison: n.raison }));
+  if (nonControles.length > 10) out.erreur(t('scan.autresNonControles', { n: nonControles.length - 10, fichier: path.basename(f.scan) }));
   return resultat;
 }
 
@@ -172,6 +181,8 @@ export function vex(cfg, out, maintenant) {
   const scanRes = lireJson(f.scan, null);
   if (!scanRes) throw new Error(t('triage.aucuneAnalyse'));
   const constats = enrichir(scanRes.constats, lireJson(f.triage, triageVide()));
+  const controle = etatControle(scanRes, lireJson(f.sbom, null), maintenant);
+  if (controle.etat !== 'controle') out.erreur(t('vex.nonControle', { texte: controle.texte }));
   const d = cfg.dossierSortie;
   ecrireJson(path.join(d, 'vex.cdx.json'), vexCycloneDx(cfg, constats, maintenant));
   ecrireJson(path.join(d, 'vex.openvex.json'), vexOpenVex(cfg, constats, maintenant));

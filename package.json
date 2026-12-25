@@ -1,6 +1,6 @@
 {
   "name": "consigne-cra-libre",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "SBOM CycloneDX, vulnérabilités OSV et KEV, VEX et garde-fou CI, en local et hors ligne (édition libre de consigne-cra).",
   "type": "module",
   "bin": {
